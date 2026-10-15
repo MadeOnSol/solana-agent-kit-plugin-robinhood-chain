@@ -365,6 +365,73 @@ export async function tokenBundle(agent: Agent, params: { address: string }) {
 }
 
 /**
+ * Every coordinated buy cluster on a token in a window, launch AND later: blocks where at least
+ * `min_wallets` distinct effective trading accounts bought. `summary.baseline` gives buys per active
+ * block, so a cluster is evidence, not a verdict. `include_balances` adds `held_now` (balanceOf from
+ * our node) to the 3 most recent clusters (PRO+). GET /rhc/tokens/{address}/bundles
+ */
+export async function tokenBundles(
+  agent: Agent,
+  params: { address: string; window?: "1h" | "6h" | "24h"; min_wallets?: number; limit?: number; include_balances?: boolean },
+) {
+  const { address, ...rest } = params;
+  return restQuery(agent, "GET", `/rhc/tokens/${encodeURIComponent(address)}/bundles`, rest);
+}
+
+/**
+ * One figure: `bundled_pct_of_supply_now`, the share of supply held now by every bundle wallet
+ * (launch bundle plus the window's clusters, each wallet once), balanceOf from our node. Null with
+ * `held_now.incomplete_reason` unless every wallet was read. Cached 30 s (PRO+).
+ * GET /rhc/tokens/{address}/bundle-share
+ */
+export async function tokenBundleShare(
+  agent: Agent,
+  params: { address: string; window?: "1h" | "6h" | "24h"; min_wallets?: number },
+) {
+  const { address, ...rest } = params;
+  return restQuery(agent, "GET", `/rhc/tokens/${encodeURIComponent(address)}/bundle-share`, rest);
+}
+
+/**
+ * Every stored KOL trade on one token, newest first, keyset paged with `next_cursor`. BASIC: 5-minute
+ * delay, 20 rows. `include_balances` (PRO+) adds current balanceOf(token) per KOL address on the page;
+ * a failed read is `unverified`, never 0. GET /rhc/tokens/{address}/kol-trades
+ */
+export async function tokenKolTrades(
+  agent: Agent,
+  params: { address: string; limit?: number; action?: "buy" | "sell"; kol?: string; since?: string; cursor?: string; include_balances?: boolean },
+) {
+  const { address, ...rest } = params;
+  return restQuery(agent, "GET", `/rhc/tokens/${encodeURIComponent(address)}/kol-trades`, rest);
+}
+
+/**
+ * Scout leaderboard: KOLs whose first touches (a buy of a token no KOL bought before) drew other
+ * KOLs within 4 h, over the last 30 days. `scout_tier` S/A/B/C on `swarm_3plus_pct`; KOLs below
+ * `min_first_touches` (default 30) are left out (PRO+). GET /rhc/kol/scouts/leaderboard
+ */
+export async function kolScoutLeaderboard(
+  agent: Agent,
+  params: { limit?: number; scout_tier?: "S" | "A" | "B" | "C"; sort?: "scout_score" | "n_first_touches_30d" | "swarm_3plus_pct" | "swarm_5plus_pct" | "avg_followers_4h"; min_first_touches?: number } = {},
+) {
+  return restQuery(agent, "GET", "/rhc/kol/scouts/leaderboard", params);
+}
+
+/**
+ * A developer's launches and own-token buys/sells as one timeline, newest first, keyset paged.
+ * `types` is a comma list of launch, dev_buy, dev_sell; `since` defaults to 30 days (max 90).
+ * `coverage.scan_truncated` + `next_cursor` say where a bounded scan stopped (PRO+).
+ * GET /rhc/deployer-hunter/{address}/activity
+ */
+export async function deployerActivity(
+  agent: Agent,
+  params: { address: string; limit?: number; since?: string; types?: string; cursor?: string },
+) {
+  const { address, ...rest } = params;
+  return restQuery(agent, "GET", `/rhc/deployer-hunter/${encodeURIComponent(address)}/activity`, rest);
+}
+
+/**
  * Up to 50 RHC tokens in ONE call — metadata, price/MC/FDV/liquidity, peak MC and
  * deployer reputation. Set-based server-side (3 queries total), not a fan-out.
  * Unknown addresses echo back as found:false so the array stays positional (BASIC+).

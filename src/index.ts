@@ -16,6 +16,11 @@ import {
   tokenBuyerQuality,
   tokensBatchBuyerQuality,
   tokenBundle,
+  tokenBundles,
+  tokenBundleShare,
+  tokenKolTrades,
+  kolScoutLeaderboard,
+  deployerActivity,
   tokenTopTraders,
   tokenFlow,
   tokenPeakHistory,
@@ -82,6 +87,10 @@ import { tokenKolConsensusAction } from "./actions/tokenKolConsensus.js";
 import { tokenBuyerQualityAction } from "./actions/tokenBuyerQuality.js";
 import { tokensBatchBuyerQualityAction } from "./actions/tokensBatchBuyerQuality.js";
 import { tokenBundleAction } from "./actions/tokenBundle.js";
+import { tokenBundlesAction, tokenBundleShareAction } from "./actions/tokenBundles.js";
+import { tokenKolTradesAction } from "./actions/tokenKolTrades.js";
+import { kolScoutLeaderboardAction } from "./actions/kolScoutLeaderboard.js";
+import { deployerActivityAction } from "./actions/deployerActivity.js";
 import { deployerLeaderboardAction } from "./actions/deployerLeaderboard.js";
 import { deployerProfileAction } from "./actions/deployerProfile.js";
 import { deployerTrajectoryAction } from "./actions/deployerTrajectory.js";
@@ -141,6 +150,11 @@ const RobinhoodChainPlugin = {
     tokenBuyerQuality,
     tokensBatchBuyerQuality,
     tokenBundle,
+    tokenBundles,
+    tokenBundleShare,
+    tokenKolTrades,
+    kolScoutLeaderboard,
+    deployerActivity,
     tokenTopTraders,
     tokenFlow,
     tokenPeakHistory,
@@ -209,6 +223,11 @@ const RobinhoodChainPlugin = {
     tokenBuyerQualityAction,
     tokensBatchBuyerQualityAction,
     tokenBundleAction,
+    tokenBundlesAction,
+    tokenBundleShareAction,
+    tokenKolTradesAction,
+    kolScoutLeaderboardAction,
+    deployerActivityAction,
     deployerLeaderboardAction,
     deployerProfileAction,
     deployerTrajectoryAction,
@@ -250,6 +269,11 @@ export {
   tokenBuyerQuality,
   tokensBatchBuyerQuality,
   tokenBundle,
+  tokenBundles,
+  tokenBundleShare,
+  tokenKolTrades,
+  kolScoutLeaderboard,
+  deployerActivity,
   tokenTopTraders,
   tokenFlow,
   tokenPeakHistory,
@@ -319,6 +343,11 @@ export {
   tokenBuyerQualityAction,
   tokensBatchBuyerQualityAction,
   tokenBundleAction,
+  tokenBundlesAction,
+  tokenBundleShareAction,
+  tokenKolTradesAction,
+  kolScoutLeaderboardAction,
+  deployerActivityAction,
   deployerLeaderboardAction,
   deployerProfileAction,
   deployerTrajectoryAction,

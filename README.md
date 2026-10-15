@@ -9,6 +9,8 @@
 
 **Robinhood Chain toolset for [Solana Agent Kit](https://github.com/sendaifun/solana-agent-kit).** EVM-native on-chain trading intelligence for **Robinhood Chain (chain id 4663)** — live KOL trades, KOL coordination and first touches, token discovery and batch lookups, launch-bundle detection, buyer-quality scoring, deployer reputation with trajectory/history/alerts, the DEX trade tape, smart-money wallet rankings, and the RHC **rule engine** from [MadeOnSol](https://madeonsol.com).
 
+> **New in 0.10.0: bundle clusters, bundle share now, KOL trades per token, scouts and developer activity.** Five tools + actions (keyed `msk_` API). `tokenBundles` / `RHC_TOKEN_BUNDLES_ACTION` (PRO+): every block in a 1h/6h/24h window where at least `min_wallets` distinct effective trading accounts bought, launch and later; `summary.baseline` shows buys per active block, so a cluster is evidence, not a verdict. `tokenBundleShare` / `RHC_TOKEN_BUNDLE_SHARE_ACTION` (PRO+): `bundled_pct_of_supply_now` from balanceOf on our node; null with `held_now.incomplete_reason` unless every wallet was read. `tokenKolTrades` / `RHC_TOKEN_KOL_TRADES_ACTION` (BASIC+ with a 5-minute delay and 20 rows; `include_balances` is PRO+ and never reports a failed read as 0). `kolScoutLeaderboard` / `RHC_KOL_SCOUT_LEADERBOARD_ACTION` (PRO+): KOLs whose first touches drew other KOLs within 4 hours, 30 days. `deployerActivity` / `RHC_DEPLOYER_ACTIVITY_ACTION` (PRO+): a developer's launches and own-token buys/sells as one paged timeline (30 days by default, at most 90; `coverage.scan_truncated` says where a bounded scan stopped).
+
 > **New in 0.9.1 — credentials are isolated per agent (security fix, SEC-03).** Fixed: this plugin used to cache the resolved `msk_` API key at module scope, so if a process ran more than one agent instance, a second agent's setup could silently overwrite or borrow the first agent's credentials. Auth is now cached per agent object; credential rotation and concurrent initialization are race-safe and cannot leak into or clobber another agent's session. No public API change. Only affects processes that run multiple `SolanaAgentKit` instances with different credentials side by side.
 >
 > **0.8.1** — version alignment with the wider RHC SDK release: WebSocket stream tokens (`POST /api/v1/stream/token`) **never expire** since 2026-08-27 — the same token comes back on every call, `expires_at` / `next_refresh_at` are always `null`, and only an explicit `{"rotate": true}` replaces one. This plugin's tools are REST-only and mint no stream token, so nothing here changed behavior.
@@ -68,6 +70,7 @@ Each tool maps to one real `/rhc/*` endpoint. Tools are exposed on `agent.method
 | `kolProfile` | `RHC_KOL_PROFILE_ACTION` | `GET /rhc/kol/{wallet}` | BASIC+ |
 | `kolCoordination` | `RHC_KOL_COORDINATION_ACTION` | `GET /rhc/kol/coordination` | BASIC+ |
 | `kolFirstTouches` | `RHC_KOL_FIRST_TOUCHES_ACTION` | `GET /rhc/kol/first-touches` | BASIC+ |
+| `kolScoutLeaderboard` | `RHC_KOL_SCOUT_LEADERBOARD_ACTION` | `GET /rhc/kol/scouts/leaderboard` | PRO+ |
 | `trades` | `RHC_TRADES_ACTION` | `GET /rhc/trades` | PRO+ |
 | `lpEvents` | `RHC_LP_EVENTS_ACTION` | `GET /rhc/lp-events` — liquidity **removals** only (rug signal) | PRO+ |
 | `tokens` | `RHC_TOKENS_ACTION` | `GET /rhc/tokens` | PRO+ |
@@ -79,11 +82,15 @@ Each tool maps to one real `/rhc/*` endpoint. Tools are exposed on `agent.method
 | `tokenBuyerQuality` | `RHC_BUYER_QUALITY_ACTION` | `GET /rhc/tokens/{address}/buyer-quality` | BASIC+ |
 | `tokensBatchBuyerQuality` | `RHC_TOKENS_BATCH_BUYER_QUALITY_ACTION` | `POST /rhc/tokens/batch/buyer-quality` (**max 20**) | BASIC+ |
 | `tokenBundle` | `RHC_TOKEN_BUNDLE_ACTION` | `GET /rhc/tokens/{address}/bundle` | BASIC+ |
+| `tokenBundles` | `RHC_TOKEN_BUNDLES_ACTION` | `GET /rhc/tokens/{address}/bundles` — every buy cluster, launch and later | PRO+ |
+| `tokenBundleShare` | `RHC_TOKEN_BUNDLE_SHARE_ACTION` | `GET /rhc/tokens/{address}/bundle-share` — null with a reason unless every wallet was read | PRO+ |
+| `tokenKolTrades` | `RHC_TOKEN_KOL_TRADES_ACTION` | `GET /rhc/tokens/{address}/kol-trades` (`include_balances` PRO+) | BASIC+ |
 | `deployerLeaderboard` | `RHC_DEPLOYER_LEADERBOARD_ACTION` | `GET /rhc/deployer-hunter/leaderboard` | BASIC+ |
 | `deployerProfile` | `RHC_DEPLOYER_PROFILE_ACTION` | `GET /rhc/deployer-hunter/{address}` | BASIC+ |
 | `deployerTrajectory` | `RHC_DEPLOYER_TRAJECTORY_ACTION` | `GET /rhc/deployer-hunter/{address}/trajectory` | BASIC+ |
 | `deployerTokens` | `RHC_DEPLOYER_TOKENS_ACTION` | `GET /rhc/deployer-hunter/{address}/tokens` | BASIC+ |
 | `deployerHistory` | `RHC_DEPLOYER_HISTORY_ACTION` | `GET /rhc/deployer-hunter/{address}/history` | PRO+ |
+| `deployerActivity` | `RHC_DEPLOYER_ACTIVITY_ACTION` | `GET /rhc/deployer-hunter/{address}/activity` | PRO+ |
 | `deployerBestTokens` | `RHC_DEPLOYER_BEST_TOKENS_ACTION` | `GET /rhc/deployer-hunter/best-tokens` | BASIC+ |
 | `deployerStats` | `RHC_DEPLOYER_STATS_ACTION` | `GET /rhc/deployer-hunter/stats` | BASIC+ |
 | `deployerAlerts` | `RHC_DEPLOYER_ALERTS_ACTION` | `GET /rhc/deployer-hunter/alerts` | BASIC+ |
@@ -271,7 +278,7 @@ Robinhood Chain is an Arbitrum Orbit L2 (chain id 4663). Two things follow, and 
 | ULTRA | €131/mo (€1310/yr) ≈ $149 | 100,000 |
 | BUSINESS | €400/mo (€4000/yr) ≈ $449 | 500,000 |
 
-Robinhood Chain coverage is bundled into every tier at no extra cost. BASIC tools work with any valid key; `trades`, `tokens`, `tokenCandles`, `tokenKolConsensus`, `deployerHistory`, `alphaWallets`, and the whole rule engine except first touches (copy-trade rules + signals, price alerts + events, coordination alerts) require PRO+. The first-touch subscription tools require ULTRA+. Rule-engine quotas — how many rules, and how many source wallets per copy-trade rule — scale with tier and are counted **per chain**. ULTRA also unlocks the deepest read fields (full bundle cohort with wallet identity, KOL-consensus `buyers`/`exited` lists, `first_kol.evm_address` on `kolFirstTouches`, and the full 500-alert page on `deployerAlerts` — BASIC/PRO cap at 50). Get a key at [madeonsol.com/pricing](https://madeonsol.com/pricing).
+Robinhood Chain coverage is bundled into every tier at no extra cost. BASIC tools work with any valid key; `trades`, `tokens`, `tokenCandles`, `tokenKolConsensus`, `tokenBundles`, `tokenBundleShare`, `kolScoutLeaderboard`, `deployerHistory`, `deployerActivity`, `alphaWallets`, `tokenKolTrades` with `include_balances`, and the whole rule engine except first touches (copy-trade rules + signals, price alerts + events, coordination alerts) require PRO+. The first-touch subscription tools require ULTRA+. Rule-engine quotas — how many rules, and how many source wallets per copy-trade rule — scale with tier and are counted **per chain**. ULTRA also unlocks the deepest read fields (full bundle cohort with wallet identity, KOL-consensus `buyers`/`exited` lists, `first_kol.evm_address` on `kolFirstTouches`, and the full 500-alert page on `deployerAlerts` — BASIC/PRO cap at 50). Get a key at [madeonsol.com/pricing](https://madeonsol.com/pricing).
 
 ## Also Available
 
@@ -292,3 +299,29 @@ Robinhood Chain coverage is bundled into every tier at no extra cost. BASIC tool
 ## License
 
 MIT
+
+---
+
+## Agent Intelligence Gateway compatibility (coordinated release)
+
+**Scope:** Solana Agent Kit Robinhood Chain plugin — Robinhood Chain.
+
+MadeOnSol's [Agent Intelligence Gateway](https://madeonsol.com/agent-gateway) is
+a separate six-action, read-only research layer: `discover_opportunities`,
+`evaluate_token`, `inspect_wallet`, `inspect_deployer`, `evaluate_signal`,
+and `changes_since`. These actions must not be inferred from a package's
+existing endpoint tools or release number. Follow only an actually published
+package manifest and the [six-tool reference](https://madeonsol.com/agent-gateway/docs).
+
+Keep the current RHC Agent Kit action catalog as the source of truth. Planned Gateway integration must preserve EVM address validation, independent source provenance, source-scoped signed cursor gaps and the genuine chain coverage. Never expose the private single-operator MCP HTTP adapter as a hosted multi-tenant agent endpoint.
+
+**Access models:** a paid subscription authenticates a recurring API client;
+individual x402 calls are available only for exact live priced routes and
+accepted payment legs. MCP/Agent Kit/ElizaOS are tool integration layers, not
+independent billing plans. An account's usage limits and commercial
+redistribution entitlements still apply.
+
+The coordinated release is tracked in the [MadeOnSol source repository](https://github.com/MadeOnSol/madeonsol).
+Do not claim six-tool support from an unpublished local manifest or call a
+not-yet-deployed public Agent Gateway route. Client packages must be published
+and their registry versions synchronized before the site advertises support.
