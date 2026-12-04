@@ -24,7 +24,7 @@ export const walletTrackerListAction = {
     "show my tracked rhc wallets",
   ],
   description:
-    "List the wallets on your Robinhood Chain watchlist, with count/limit/remaining. Quotas are PER CHAIN — PRO 50 / ULTRA 100 / BUSINESS 500 RHC wallets, independent of your Solana watchlist, so adopting RHC never shrinks an existing Solana list. PRO+.",
+    "List the wallets on your Robinhood Chain watchlist, with count/limit/remaining. Quotas are PER CHAIN — PRO 50 / ULTRA 250 / BUSINESS 1,000 RHC wallets, independent of your Solana watchlist, so adopting RHC never shrinks an existing Solana list. PRO+.",
   examples: [
     [{ input: {}, output: { status: "success" }, explanation: "Your tracked RHC wallets and remaining slots" }],
   ],

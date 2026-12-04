@@ -672,7 +672,7 @@ export async function walletTrades(
 
 // ── Wallet tracker (watchlist) ──
 //
-// Quotas are PER CHAIN: PRO 50 / ULTRA 100 / BUSINESS 500 RHC wallets, independent
+// Quotas are PER CHAIN: PRO 50 / ULTRA 250 / BUSINESS 1,000 RHC wallets, independent
 // of the Solana watchlist, so adopting RHC never shrinks an existing Solana list.
 
 /** Your RHC watchlist, with count/limit/remaining (PRO+). GET /rhc/wallet-tracker/watchlist */
@@ -854,9 +854,10 @@ export async function priceAlerts(agent: Agent) {
  * captured NOW, so the alert is a delta from the moment you set it, and the token
  * must already be tracked with a market cap or the call 400s.
  *
- * LATENCY: RHC alerts are evaluated on a ~15 SECOND POLL of rhc_token_prices, not
- * a live price loop. Effective latency is that interval plus the token's own
- * price-update cadence — NOT the sub-second figure the Solana alerts achieve.
+ * TIMING: RHC alerts are evaluated as trades land on the chain trade feed
+ * (rhc:dex_trade, since 2026-09-15), with price-table polls (5 s / 60 s) and a
+ * trade-tape replay as safety nets. They fire within a few seconds (the chain
+ * trade flush is about 2 s), NOT sub-second like the Solana alerts.
  * Alerts expire 30 days after creation. POST /rhc/price-alerts
  */
 export async function createPriceAlert(
