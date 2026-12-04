@@ -43,7 +43,7 @@ npm install solana-agent-kit-plugin-robinhood-chain
 import { SolanaAgentKit } from "solana-agent-kit";
 import RobinhoodChainPlugin from "solana-agent-kit-plugin-robinhood-chain";
 
-const agent = new SolanaAgentKit(privateKey, rpcUrl, { ROBINHOOD_CHAIN_API_KEY: "msk_..." }); // free key at https://madeonsol.com/pricing
+const agent = new SolanaAgentKit(privateKey, rpcUrl, { OTHER_API_KEYS: { ROBINHOOD_CHAIN_API_KEY: "msk_..." } }); // free key at https://madeonsol.com/pricing
 agent.use(RobinhoodChainPlugin);
 
 const feed = await agent.methods.kolFeed(agent, { limit: 5, action: "buy" });
@@ -159,7 +159,7 @@ import { SolanaAgentKit } from "solana-agent-kit";
 import RobinhoodChainPlugin from "solana-agent-kit-plugin-robinhood-chain";
 
 const agent = new SolanaAgentKit(privateKey, rpcUrl, {
-  ROBINHOOD_CHAIN_API_KEY: "msk_your_api_key_here", // free at madeonsol.com/pricing
+  OTHER_API_KEYS: { ROBINHOOD_CHAIN_API_KEY: "msk_your_api_key_here" }, // free at madeonsol.com/pricing
 });
 agent.use(RobinhoodChainPlugin);
 
