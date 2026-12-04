@@ -155,7 +155,16 @@ Three RHC-specific behaviours to know before building on these:
 
 ## Usage
 
-> **TypeScript `strict` mode:** solana-agent-kit 2.x takes a wallet (`KeypairWallet`), not a private key, and `.use()` returns the typed agent, so keep its result. Under `strictFunctionTypes` (part of `strict`) the published action handler types do not yet satisfy solana-agent-kit's `Plugin` type and `.use(RobinhoodChainPlugin)` reports TS2345. Until a fixed release, set `"strictFunctionTypes": false` or pass `RobinhoodChainPlugin as any` (`agent.methods` is then untyped).
+> **TypeScript `strict` mode:** solana-agent-kit 2.x takes a wallet (`KeypairWallet`), not a private key, and `.use()` returns the typed agent, so keep its result. Install `@solana/web3.js@1` next to it: solana-agent-kit 2.x is built on web3.js 1.x, and the 3.x `latest` tag returns a Promise from `Keypair.fromSecretKey`. Under `"strict": true` (which turns on `strictFunctionTypes`) the published action handler types do not yet satisfy solana-agent-kit's `Plugin` type, so the plain `.use(RobinhoodChainPlugin)` in the example below reports TS2345. Until a fixed release, the route that keeps `"strict": true` is `.use(RobinhoodChainPlugin as any)`; `agent.methods` is then untyped. Alternatively set `"strictFunctionTypes": false`, which keeps `agent.methods` typed.
+
+```ts
+// tsconfig "strict": true: cast the plugin at .use() (agent.methods is untyped)
+const agent = new SolanaAgentKit(wallet, rpcUrl, {
+  OTHER_API_KEYS: { ROBINHOOD_CHAIN_API_KEY: "msk_your_api_key_here" },
+}).use(RobinhoodChainPlugin as any);
+```
+
+Without `strict` (or with `"strictFunctionTypes": false`):
 
 ```ts
 import { SolanaAgentKit, KeypairWallet } from "solana-agent-kit";

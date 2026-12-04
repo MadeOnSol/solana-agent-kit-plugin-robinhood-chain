@@ -337,7 +337,19 @@ export async function tokenPeakHistory(
 /**
  * EVM-native risk, computed LIVE on-chain (PRO+). Not the Solana model: EVM has no
  * mint/freeze authority, so an absent capability flag is the norm and NOT a safety
- * signal. The load-bearing field is sellability.sellable, simulated at head.
+ * signal. The load-bearing field is sellability.sellable, simulated at head
+ * from a fresh test wallet (sellability.simulation.wallet_scope
+ * "synthetic_fresh_wallet"): "yes" holds for that wallet, route, amount and
+ * block only, never proof that an existing holder can sell (owner-set
+ * per-wallet blocks, allow/deny lists, holding-time, launch-age or volume
+ * limits and later rate changes are invisible to it).
+ * Today score covers contract capabilities and sellability only (holders, bots,
+ * taxes and depth do not move it yet); risk v2 makes it the full safety score
+ * (higher is better, colour, alerts). Buy/sell tax arrives as taxes +
+ * buy_tax_bps / sell_tax_bps once the server enables it (absent = not measured,
+ * null = unknown, never 0). band, top10_pct, deployer_pct, transfer_fee_bps and
+ * bot_dominated are not on this response yet: use tokenHolders (concentration.*, nested) and
+ * tokenBuyerQuality.
  * GET /rhc/tokens/{address}/risk
  */
 export async function tokenRisk(agent: Agent, params: { address: string }) {
