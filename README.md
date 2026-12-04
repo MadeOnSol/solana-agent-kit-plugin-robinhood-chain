@@ -40,11 +40,12 @@ npm install solana-agent-kit-plugin-robinhood-chain
 ```
 
 ```ts
-import { SolanaAgentKit } from "solana-agent-kit";
+import { SolanaAgentKit, KeypairWallet } from "solana-agent-kit";
+import { Keypair } from "@solana/web3.js";
 import RobinhoodChainPlugin from "solana-agent-kit-plugin-robinhood-chain";
 
-const agent = new SolanaAgentKit(privateKey, rpcUrl, { OTHER_API_KEYS: { ROBINHOOD_CHAIN_API_KEY: "msk_..." } }); // free key at https://madeonsol.com/pricing
-agent.use(RobinhoodChainPlugin);
+const wallet = new KeypairWallet(Keypair.fromSecretKey(secretKey), rpcUrl); // secretKey: Uint8Array
+const agent = new SolanaAgentKit(wallet, rpcUrl, { OTHER_API_KEYS: { ROBINHOOD_CHAIN_API_KEY: "msk_..." } }).use(RobinhoodChainPlugin); // .use() returns the typed agent; free key at https://madeonsol.com/pricing
 
 const feed = await agent.methods.kolFeed(agent, { limit: 5, action: "buy" });
 ```
@@ -154,14 +155,17 @@ Three RHC-specific behaviours to know before building on these:
 
 ## Usage
 
+> **TypeScript `strict` mode:** solana-agent-kit 2.x takes a wallet (`KeypairWallet`), not a private key, and `.use()` returns the typed agent, so keep its result. Under `strictFunctionTypes` (part of `strict`) the published action handler types do not yet satisfy solana-agent-kit's `Plugin` type and `.use(RobinhoodChainPlugin)` reports TS2345. Until a fixed release, set `"strictFunctionTypes": false` or pass `RobinhoodChainPlugin as any` (`agent.methods` is then untyped).
+
 ```ts
-import { SolanaAgentKit } from "solana-agent-kit";
+import { SolanaAgentKit, KeypairWallet } from "solana-agent-kit";
+import { Keypair } from "@solana/web3.js";
 import RobinhoodChainPlugin from "solana-agent-kit-plugin-robinhood-chain";
 
-const agent = new SolanaAgentKit(privateKey, rpcUrl, {
+const wallet = new KeypairWallet(Keypair.fromSecretKey(secretKey), rpcUrl); // secretKey: Uint8Array
+const agent = new SolanaAgentKit(wallet, rpcUrl, {
   OTHER_API_KEYS: { ROBINHOOD_CHAIN_API_KEY: "msk_your_api_key_here" }, // free at madeonsol.com/pricing
-});
-agent.use(RobinhoodChainPlugin);
+}).use(RobinhoodChainPlugin); // .use() returns the typed agent
 
 // Live KOL feed — EVM-native (eth_amount, token_address, tx_hash, block_number)
 const feed = await agent.methods.kolFeed(agent, { limit: 10, action: "buy" });
@@ -218,7 +222,7 @@ const lp = await agent.methods.lpEvents(agent, { token: "0x1234567890abcdef12345
 ```ts
 // Copy-trade rule — ETH-denominated, no market-cap band on RHC.
 // Delivers a SUGGESTED size; it never places an order.
-const rule = await agent.methods.createCopytradeRule(agent, {
+const rule = (await agent.methods.createCopytradeRule(agent, {
   name: "elite RHC wallets",
   source_wallets: ["0x1234…", "0xabcd…"], // lowercased server-side
   min_trade_eth: 0.05,
@@ -227,7 +231,7 @@ const rule = await agent.methods.createCopytradeRule(agent, {
   sizing_amount: 0.25,
   delivery_mode: "webhook",
   webhook_url: "https://your-app.example/rhc-copytrade",
-});
+})) as { subscription: { id: number }; webhook_secret: string }; // methods return unknown: narrow the result
 // rule.webhook_secret is shown ONCE — store it. Payloads are signed
 // Lowercase hex HMAC-SHA256 (no prefix) over `<timestamp>.<rawBody>` in
 // X-MadeOnSol-Signature; <timestamp> = X-MadeOnSol-Timestamp, unix MILLISECONDS;
@@ -238,12 +242,12 @@ const signals = await agent.methods.copytradeSignals(agent, { subscription_id: r
 
 // Price alert — market-cap denominated, baseline captured NOW.
 // Event-driven off each rhc:dex_trade (a few seconds), NOT sub-second like the Solana alerts.
-const alert = await agent.methods.createPriceAlert(agent, {
+const alert = (await agent.methods.createPriceAlert(agent, {
   token_address: "0x1234567890abcdef1234567890abcdef12345678",
   drop_pct: 30,
   recovery_pct: 15, // optional second leg, measured off the dip low
   delivery_mode: "websocket",
-});
+})) as { alert: { id: number }; webhook_secret?: string }; // methods return unknown: narrow the result
 // alert.evaluation → { mode: "event_driven", trigger: "rhc:dex_trade", interval_seconds: 5, fallback_poll_seconds: { fast: 5, slow: 60 }, note }
 
 // Dip / recovery history (30-day retention)
@@ -257,9 +261,9 @@ const coord = await agent.methods.createCoordinationAlertRule(agent, {
 });
 
 // First-touch subscription (ULTRA+) — filters is a whole-object REPLACE on update
-const ft = await agent.methods.createFirstTouchSubscription(agent, {
+const ft = (await agent.methods.createFirstTouchSubscription(agent, {
   filters: { min_first_buy_eth: 0.1, min_kol_winrate: 0.55, strategy: "swing" },
-});
+})) as { subscription: { id: string }; webhook_secret?: string }; // methods return unknown: narrow the result
 
 // Pause / resume / delete
 await agent.methods.updateCopytradeRule(agent, { id: rule.subscription.id, is_active: false });
