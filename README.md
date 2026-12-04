@@ -23,7 +23,7 @@
 
 > **New in 0.7.0 — `holder_growth`: who arrived and who left.** `tokenHolders(agent, { address })` now returns `holder_growth` on `GET /rhc/tokens/{address}/holders`: `{ "1h", "24h", "7d" }` × `{ cutoff_block, entered, entered_still_holding, exited, net }`. *entered* = addresses whose first `Transfer` of the token landed at-or-after the window's cutoff block (any current balance); *entered_still_holding* = those still non-zero; *exited* = pre-existing holders whose last movement in the window left them at zero; *net* ≈ the change in `holder_count`. Pools and burn addresses are excluded from every count. This exists because RHC balances are folded from ERC-20 Transfer logs on our own node — the fold keeps first-seen and last-moved blocks per address and retains zero-balance rows — so it is a direct read, not an estimate; the Solana census is a point-in-time ledger scan with no history and cannot answer this. A window is `null` (never 0) only when the chain had no ingested trades in it; the whole block is `null` only if the growth read failed. Sanity check from ship day: a token launched that morning showed 593 entered / 560 still holding over 24h, and `holder_count` was exactly 560.
 
-> **New in 0.6.0 — wallet intelligence.** Ten new operations covering the Robinhood Chain wallet surface, which had no SDK binding at all until now: `RHC_WALLET_ACTION`, `RHC_WALLET_PNL_ACTION`, `RHC_WALLET_POSITIONS_ACTION`, `RHC_WALLET_TRADES_ACTION`, plus the watchlist — `RHC_WALLET_TRACKER_LIST_ACTION`, `RHC_WALLET_TRACKER_ADD_ACTION`, `RHC_WALLET_TRACKER_REMOVE_ACTION`, `RHC_WALLET_TRACKER_RELABEL_ACTION`, `RHC_WALLET_TRACKER_TRADES_ACTION` and `RHC_WALLET_TRACKER_SUMMARY_ACTION`. Everything is **ETH**-denominated, and cost basis is FIFO over a rolling 90-day window — `cost_basis_observable_from` names the date the window opens, so a position opened before it reads as a sell with no matching buy. The profile / PnL / positions trio shares ONE snapshot cache server-side, so calling all three on an address costs roughly one computation rather than three; `cache_hit` says which call paid for it. Watchlist quotas are **per chain** (PRO 50 / ULTRA 100 / BUSINESS 500 RHC wallets), independent of your Solana list.
+> **New in 0.6.0 — wallet intelligence.** Ten new operations covering the Robinhood Chain wallet surface, which had no SDK binding at all until now: `RHC_WALLET_ACTION`, `RHC_WALLET_PNL_ACTION`, `RHC_WALLET_POSITIONS_ACTION`, `RHC_WALLET_TRADES_ACTION`, plus the watchlist — `RHC_WALLET_TRACKER_LIST_ACTION`, `RHC_WALLET_TRACKER_ADD_ACTION`, `RHC_WALLET_TRACKER_REMOVE_ACTION`, `RHC_WALLET_TRACKER_RELABEL_ACTION`, `RHC_WALLET_TRACKER_TRADES_ACTION` and `RHC_WALLET_TRACKER_SUMMARY_ACTION`. Everything is **ETH**-denominated, and cost basis is FIFO over a rolling 90-day window — `cost_basis_observable_from` names the date the window opens, so a position opened before it reads as a sell with no matching buy. The profile / PnL / positions trio shares ONE snapshot cache server-side, so calling all three on an address costs roughly one computation rather than three; `cache_hit` says which call paid for it. Watchlist quotas are **per chain** (PRO 50 / ULTRA 250 / BUSINESS 1,000 RHC wallets), independent of your Solana list.
 
 > **New in 0.4.0 — the rule engine: 47 tools (was 25).** 22 new operations let your agent create and manage server-side rules that push signals to a webhook or WebSocket: **copy-trade rules** (`copytradeRules` + `createCopytradeRule` / `copytradeRule` / `updateCopytradeRule` / `deleteCopytradeRule`, plus `copytradeSignals` for catch-up), **price alerts** (`priceAlerts` … `priceAlertEvents`), **KOL coordination alerts** (`coordinationAlertRules` …) and **first-touch subscriptions** (`firstTouchSubscriptions` …). Rules are data, never execution — a fired copy-trade rule delivers a *suggested* ETH size, it never places an order. Every quota is **per chain**: a full set of Solana rules does not consume RHC capacity.
 >
@@ -96,6 +96,22 @@ Each tool maps to one real `/rhc/*` endpoint. Tools are exposed on `agent.method
 | `deployerAlerts` | `RHC_DEPLOYER_ALERTS_ACTION` | `GET /rhc/deployer-hunter/alerts` | BASIC+ |
 | `recentBonds` | `RHC_RECENT_BONDS_ACTION` | `GET /rhc/deployer-hunter/recent-bonds` | BASIC+ |
 | `alphaWallets` | `RHC_ALPHA_WALLETS_ACTION` | `GET /rhc/alpha-wallets` | PRO+ |
+| `tokenTopTraders` | — | `GET /rhc/tokens/{address}/top-traders` | PRO+ |
+| `tokenFlow` | — | `GET /rhc/tokens/{address}/flow` | PRO+ |
+| `tokenPeakHistory` | — | `GET /rhc/tokens/{address}/peak-history` | PRO+ |
+| `tokenRisk` | — | `GET /rhc/tokens/{address}/risk` | PRO+ |
+| `tokenHolders` | — | `GET /rhc/tokens/{address}/holders` | PRO+ |
+| `tokenEarlyBuyers` | — | `GET /rhc/tokens/{address}/early-buyers` | PRO+ |
+| `wallet` | `RHC_WALLET_ACTION` | `GET /rhc/wallet/{address}` | PRO+ |
+| `walletPnl` | `RHC_WALLET_PNL_ACTION` | `GET /rhc/wallet/{address}/pnl` | PRO+ |
+| `walletPositions` | `RHC_WALLET_POSITIONS_ACTION` | `GET /rhc/wallet/{address}/positions` | PRO+ |
+| `walletTrades` | `RHC_WALLET_TRADES_ACTION` | `GET /rhc/wallet/{address}/trades` | PRO+ |
+| `walletTrackerList` | `RHC_WALLET_TRACKER_LIST_ACTION` | `GET /rhc/wallet-tracker/watchlist` | PRO+ |
+| `walletTrackerAdd` | `RHC_WALLET_TRACKER_ADD_ACTION` | `POST /rhc/wallet-tracker/watchlist` | PRO+ |
+| `walletTrackerRemove` | `RHC_WALLET_TRACKER_REMOVE_ACTION` | `DELETE /rhc/wallet-tracker/watchlist/{address}` | PRO+ |
+| `walletTrackerRelabel` | `RHC_WALLET_TRACKER_RELABEL_ACTION` | `PATCH /rhc/wallet-tracker/watchlist/{address}` | PRO+ |
+| `walletTrackerTrades` | `RHC_WALLET_TRACKER_TRADES_ACTION` | `GET /rhc/wallet-tracker/trades` | PRO+ |
+| `walletTrackerSummary` | `RHC_WALLET_TRACKER_SUMMARY_ACTION` | `GET /rhc/wallet-tracker/summary` | PRO+ |
 
 ### Rule engine
 
@@ -132,7 +148,7 @@ Copy-trade and price-alert ids are **integers**; coordination-alert and first-to
 
 Three RHC-specific behaviours to know before building on these:
 
-- **Price alerts are polled (~15s), not sub-second.** RHC prices are written by `rhc-dex-stream` on a separate box and emit no notification, so the evaluator polls. Effective latency is that ~15s interval *plus* the token's own price-update cadence. The Solana price alerts fire sub-second; assuming parity will mis-size a strategy. Alerts also expire 30 days after creation, and `token_address` / `drop_pct` / `recovery_pct` are immutable (delete and recreate to change a threshold).
+- **Price alerts are event-driven, but not sub-second.** Since 2026-09-15 they are evaluated as trades land on the `rhc:dex_trade` feed, with a price-table poll (5 s while the feed is degraded, 60 s otherwise) and a trade-tape replay as safety nets; latency is a few seconds. The Solana price alerts fire sub-second; assuming parity will mis-size a strategy. Alerts also expire 30 days after creation, and `token_address` / `drop_pct` / `recovery_pct` are immutable (delete and recreate to change a threshold).
 - **RHC copy-trade has no market-cap band.** The producer's event carries no market cap, so a `min_mc_usd` / `max_mc_usd` filter could only be a per-event lookup in the hot path of a ~3.3M trades/day chain. It is omitted rather than shipped as a filter that silently never matches. Amounts are ETH (`min_trade_eth`, `sizing_amount`), not SOL.
 - **Coordination scores: `quality` is real, `earliness` is defaulted.** The v1 scorer is shared with Solana so the number is comparable, but RHC has no early-entry equivalent, so that component is defaulted to 50 while `quality` uses the real KOL 7-day win rate. Each fired signal records which components were real in `score_inputs`. Likewise, first-touch filters offer `min_kol_winrate` and `strategy` instead of Solana's `min_scout_tier` / `min_n_touches` — RHC has no scout score, and a filter that silently matched nothing would be worse than its absence.
 
@@ -221,14 +237,14 @@ const rule = await agent.methods.createCopytradeRule(agent, {
 const signals = await agent.methods.copytradeSignals(agent, { subscription_id: rule.subscription.id });
 
 // Price alert — market-cap denominated, baseline captured NOW.
-// Evaluated on a ~15s POLL, NOT sub-second like the Solana alerts.
+// Event-driven off each rhc:dex_trade (a few seconds), NOT sub-second like the Solana alerts.
 const alert = await agent.methods.createPriceAlert(agent, {
   token_address: "0x1234567890abcdef1234567890abcdef12345678",
   drop_pct: 30,
   recovery_pct: 15, // optional second leg, measured off the dip low
   delivery_mode: "websocket",
 });
-// alert.evaluation → { mode: "polled", interval_seconds: 15, note }
+// alert.evaluation → { mode: "event_driven", trigger: "rhc:dex_trade", interval_seconds: 5, fallback_poll_seconds: { fast: 5, slow: 60 }, note }
 
 // Dip / recovery history (30-day retention)
 const events = await agent.methods.priceAlertEvents(agent, { event_type: "dip", limit: 100 });
@@ -273,7 +289,7 @@ Robinhood Chain is an Arbitrum Orbit L2 (chain id 4663). Two things follow, and 
 
 | Tier | Price | Requests/day |
 |------|-------|--------------|
-| BASIC (free) | $0 | 200 |
+| BASIC (free) | €0 | 200 |
 | PRO | €43/mo (€430/yr) ≈ $49 | 10,000 |
 | ULTRA | €131/mo (€1310/yr) ≈ $149 | 100,000 |
 | BUSINESS | €400/mo (€4000/yr) ≈ $449 | 500,000 |
